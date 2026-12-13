@@ -119,3 +119,6 @@ foundry.js
 /dist
 /package
 /.vite-cache
+
+# Generated TypeDoc reference
+/.generated/reference/
