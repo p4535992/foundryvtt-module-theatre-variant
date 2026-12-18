@@ -2,7 +2,7 @@
 
 ## Local setup
 
-Run `npm install` in the repository root. To link the build to Foundry, create `foundryconfig.json` with the path to your Foundry data directory.
+Use Node.js from `.nvmrc` and the npm version in the `packageManager` field of `package.json`. Run `npm ci` in the repository root. To link the build to Foundry, create `foundryconfig.json` with the path to your Foundry data directory.
 
 ```json
 {
