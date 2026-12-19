@@ -6,7 +6,7 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 import cleanPlugin from "vite-plugin-clean";
 import { normalizePath } from "vite";
 import path from "path";
-import { run } from "vite-plugin-run";
+import { runtimeTargets } from "./utils/runtime-targets.mjs";
 
 // ATTENTION!
 // Please modify the below variables: s_PACKAGE_ID and s_SVELTE_HASH_ID appropriately.
@@ -23,7 +23,6 @@ const s_ENTRY_JAVASCRIPT = "module.js";
 const s_SVELTE_HASH_ID = "ese";
 
 const s_COMPRESS = false; // Set to true to compress the module bundle.
-const s_SOURCEMAPS = true; // Generate sourcemaps for the bundle (recommended).
 
 // EXPERIMENTAL: Set to true to enable linking against the TyphonJS Runtime Library module.
 // You must add a Foundry module dependency on the `typhonjs` Foundry package or manually install it in Foundry from:
@@ -40,7 +39,8 @@ const s_RESOLVE_CONFIG = {
 // You must change `base` and the `proxy` strings replacing `/modules/${s_MODULE_ID}/` with your
 // module or system ID.
 
-export default () => {
+export default ({ mode }) => {
+    const s_SOURCEMAPS = mode === "development";
     /** @type {import('vite').UserConfig} */
     return {
         root: "src/", // Source location / esbuild root.
@@ -112,55 +112,8 @@ export default () => {
         },
 
         plugins: [
-            run([
-                {
-                    name: "run sass",
-                    run: ["sass", `src/styles:dist/${s_MODULE_ID}/styles`],
-                },
-            ]),
             viteStaticCopy({
-                targets: [
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/assets"))}/[!.]*`, // 1️
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/assets`)), // 2️
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/images"))}/[!.]*`, // 1️
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/images`)), // 2️
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/icons"))}/[!.]*`, // 1️
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/icons`)), // 2️
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/templates"))}/[!.]*`, // 1️
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/templates`)), // 2️
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/lang"))}/[!.]*`,
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/lang`)),
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/languages"))}/[!.]*`,
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/languages`)),
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/styles"))}/**/*.css`,
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/styles`)),
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/packs"))}/[!.^(_?.*)]*`, // + '/[!.^(_source)]*',
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/packs`)),
-                    },
-                    {
-                        src: normalizePath(path.resolve(__dirname, "./src/module.json")),
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/`)),
-                    },
-                    {
-                        src: `${normalizePath(path.resolve(__dirname, "./src/scripts/libs"))}/[!.]*`,
-                        dest: normalizePath(path.resolve(__dirname, `./dist/${s_MODULE_ID}/scripts/libs`)),
-                    },
-                ],
+                targets: runtimeTargets(path.resolve(__dirname, "src")),
             }),
             svelte({
                 compilerOptions: {

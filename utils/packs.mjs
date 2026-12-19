@@ -25,7 +25,7 @@ const PACK_DEST = path.join(BASE_FULL_PATH_MODULE,"packs");
  * Folder where source JSON files should be located relative to the module folder.
  * @type {string}
  */
-const PACK_SRC = path.join(BASE_FULL_PATH_MODULE,"packs/_source");
+const PACK_SRC = path.resolve(__dirname, "..", "packs-src");
 
 
 // eslint-disable-next-line
@@ -41,6 +41,7 @@ function packageCommand() {
     command: "package [action] [pack] [entry]",
     describe: "Manage packages",
     builder: yargs => {
+      yargs.option("dist", { type: "boolean", default: false, describe: "Compile directly into the built module" });
       yargs.positional("action", {
         describe: "The action to perform.",
         type: "string",
@@ -61,7 +62,7 @@ function packageCommand() {
         case "clean":
           return await cleanPacks(pack, entry);
         case "pack":
-          return await compilePacks(pack);
+          return await compilePacks(pack, argv.dist);
         case "unpack":
           return await extractPacks(pack, entry);
       }
@@ -185,19 +186,26 @@ async function cleanPacks(packName, entryName) {
  * Compile the source JSON files into compendium packs.
  * @param {string} [packName]       Name of pack to compile. If none provided, all packs will be packed.
  *
+ * @param {boolean} [dist] Compile into the distribution without reading or changing the development databases.
+ *
  * - `npm run build:db` - Compile all JSON files into their LevelDB files.
  * - `npm run build:db -- classes` - Only compile the specified pack.
  */
-async function compilePacks(packName) {
-  // Determine which source folders to process
-  const folders = fs.readdirSync(PACK_SRC, { withFileTypes: true }).filter(file =>
-    file.isDirectory() && ( !packName || (packName === file.name) )
-  );
-
-  for ( const folder of folders ) {
-    const src = path.join(PACK_SRC, folder.name);
-    const dest = path.join(PACK_DEST, folder.name);
-    logger.info(`Compiling pack ${folder.name}`);
+async function compilePacks(packName, dist = false) {
+  const manifest = JSON.parse(await readFile(MODULE_JSON_FULL_PATH, "utf8"));
+  const packs = manifest.packs.filter(pack => !packName || pack.name === packName);
+  if (packName && !packs.length) throw new Error("Unknown pack: " + packName);
+  if (!/^[a-z0-9_-]+$/i.test(manifest.id)) throw new Error("Invalid module ID");
+  const target = dist ? path.resolve(__dirname, "..", "dist", manifest.id, "packs") : PACK_DEST;
+  await fs.promises.mkdir(target, { recursive: true });
+  for (const pack of packs) {
+    if (!/^[a-z0-9_-]+$/i.test(pack.name) || pack.path !== "packs/" + pack.name) {
+      throw new Error("Invalid pack path: " + pack.path);
+    }
+    const src = path.join(PACK_SRC, pack.name);
+    const dest = path.join(target, pack.name);
+    if (!fs.lstatSync(src).isDirectory()) throw new Error("Missing pack sources: " + src);
+    logger("Compiling pack " + pack.name);
     await compilePack(src, dest, { recursive: true, log: true, transformEntry: cleanPackEntry });
   }
 }
